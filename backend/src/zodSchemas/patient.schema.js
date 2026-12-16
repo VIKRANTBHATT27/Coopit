@@ -8,13 +8,9 @@ const AVATAR_FILE_TYPES = [
 ];
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine((val) => mongoose.Types.ObjectId.isValid(val), {
+    .refine((val) => mongoose.isValidObjectId(val), {
         message: `Invalid ObjectId for field ${fieldName}`
     });
-
-export const patientIdSchema = z.object({
-    params: mongooseObjectIdValidator("Patient")
-});
 
 export const createPatientSchema = z.object({
     body: z.object({
@@ -39,9 +35,11 @@ export const createPatientSchema = z.object({
 });
 
 export const updatePatientSchema = z.object({
-    body: z.object(createPatientSchema.shape.body.shape).partial(),
+    body: createPatientSchema.shape.body.partial(),
 
-    params: patientIdSchema
+    params: z.object({
+        patientId: mongooseObjectIdValidator("Patient")
+    })
 });
 
 export const avatarUploadSchema = z.object({

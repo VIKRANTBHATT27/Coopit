@@ -39,8 +39,7 @@ import {
 } from "../zodSchemas/visit.schema.js";
 
 import express from "express";
-import { getNursesQuerySchema } from "../zodSchemas/nurse.schema.js";
-import { handleGetNursesByDept } from "../controllers/nurse.controller.js";
+
 const router = express.Router();
 
 router.use(authenticate);
@@ -74,12 +73,6 @@ router.route("/patient/:userId")
         parseIncomingReq(createPatientSchema),
         handleCreatePatient
     );
-
-// apply pagination
-router.get('/nurses',
-    parseIncomingReq(getNursesQuerySchema),
-    handleGetNursesByDept
-);
 
 router.post("/patient/:patientId/visit",
     parseIncomingReq(patientVisitSchema),

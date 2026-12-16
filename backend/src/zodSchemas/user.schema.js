@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 
 const mongooseObjectIdValidator = (fieldName) => z.string().trim()
-    .refine((val) => mongoose.Types.ObjectId.isValid(val), {
+    .refine((val) => mongoose.isValidObjectId(val), {
         message: `Invalid ObjectId for field ${fieldName}`
     });
 
@@ -25,7 +25,9 @@ export const userProfileSchema = z.object({
     emailId: z.email({ message: "Invalid email address" }).trim(),
     password: z.string().trim()
         .min(8, "Password must be at least 8 characters long")
-        .regex(/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[\W_]).{8,}$/, "Invalid Password"),
+        .regex(/^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[\W_]).{8,}$/, 
+            "Invalid Password: it must contain at least 8 characters, one uppercase letter, one lowercase letter, one number, and one special character"
+        ),
     phoneNumber: z.string().trim()
         .regex(/^\+?[1-9]\d{9,14}$/, "Phone number must be 10 digits"),
     gender: z.enum(['MALE', 'FEMALE', 'OTHERS']),

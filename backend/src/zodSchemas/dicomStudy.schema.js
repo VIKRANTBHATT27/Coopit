@@ -5,7 +5,7 @@ const studyInstanceUidRegex = /^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){0,63}$/;
 const seriesInstanceUidRegex = /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*))*$/;
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine(val => mongoose.Types.ObjectId.isValid(val), {
+    .refine(val => mongoose.isValidObjectId(val), {
         message: `Invalid ${fieldName}'s mongoose ObjectId`
     });
 

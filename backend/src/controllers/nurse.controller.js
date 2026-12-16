@@ -2,12 +2,18 @@ import deleteUserAvatar from "../infrastructure/cloudinary.js";
 import { Staff, Nurse, Patient, User } from "../models/index.js";
 import APIError from "../utils/ApiError.utils.js";
 import ApiResponse from "../utils/ApiResponse.utils.js";
+import mongoose from "mongoose";
 
 export const handleGetNurse = async (req, res, next) => {
     try {
         const { staffId } = req.user;
 
-        const nurse = await Nurse.findOne({ staffId });
+        const nurse = await Nurse.findOne({ staffId }).populate({
+            path: "staffId",
+            populate: {
+                path: "userId"
+            }
+        });
 
         if (!nurse) {
             return next(
@@ -35,7 +41,8 @@ export const handleGetNurseDetails = async (req, res, next) => {
                     path: "userId",
                     select: "-passwordHash -phoneNumberHash -phoneNumberEnc -phoneIV -phoneAuthTag"
                 }
-            });
+            })
+            .lean();
 
         if (!nurseDetails) {
             return next(
@@ -143,8 +150,8 @@ export const handleUploadAvatar = async (req, res, next) => {
     try {
         const { staffId } = req.user;
 
-        const pfp_url = req.pfpImageURL;
-        const pfp_publicId = req.pfpImagePublicId;
+        const pfp_url = req.pfpAvatarURL;
+        const pfp_publicId = req.pfpAvatarPublicId;
 
         const nurse = await Nurse.findOneAndUpdate(
             { staffId },
@@ -195,7 +202,7 @@ export const handleDeleteAvatar = async (req, res, next) => {
         }
 
         nurse.pfp_publicId = null;
-        nurse.pfp_url = "/default-pfp/default-nurse.png";
+        nurse.pfp_url = "/public/default-pfp/default-nurse.png";
         await nurse.save();
 
         return res.status(200).json({
@@ -208,24 +215,108 @@ export const handleDeleteAvatar = async (req, res, next) => {
 };
 
 export const handleGetNursesByDept = async (req, res, next) => {
+    const { department, page, limit } = req.parsedQuery;
+    const { hospitalId } = req.user;
+
+    const skip = (page - 1) * limit;
+
     try {
-        const { hospitalId } = req.user;
-        const { department } = req.parsedQuery;
+        const result = await Nurse.aggregate([
+            {
+                $lookup: {
+                    from: "staffs",
+                    localField: "staffId",
+                    foreignField: "_id",
+                    as: "staffDetails"
+                }
+            },
 
-        const allNurses = await Staff.find({
-            hospitalId,
-            department,
-            role: "NURSE",
-            status: "ACTIVE",
-        }).populate({
-            path: "userId",
-            select: "firstName middleName lastName emailId gender dateOfBirth"
-        });
+            {
+                $unwind: "$staffDetails"
+            },
 
-        return res.status(200).json({
-            message: "details of all the nurses",
-            data: allNurses
-        });
+            {
+                $lookup: {
+                    from: "users",
+                    localField: "staffDetails.userId",
+                    foreignField: "_id",
+                    pipeline: [
+                        {
+                            $project: {
+                                firstName: 1,
+                                middleName: 1,
+                                lastName: 1
+                            }
+                        }
+                    ],
+                    as: "userDetails"
+                }
+            },
+
+            {
+                $unwind: "$userDetails"
+            },
+
+            {
+                $match: {
+                    "staffDetails.hospitalId": new mongoose.Types.ObjectId(hospitalId),
+                    "staffDetails.department": department,
+                    "staffDetails.role": "NURSE",
+                    "staffDetails.status": "ACTIVE"
+                }
+            },
+
+            {
+                $sort:
+                {
+                    createdAt: -1,
+                    _id: 1
+                }
+            },
+
+            {
+                $facet: {
+                    metadata: [{ $count: "totalCount" }],
+                    data: [
+                        { $skip: skip },
+                        { $limit: limit },
+                        {
+                            $project: { assignedPatients: 0, pfp_publicId: 0 }
+                        }
+                    ],
+                }
+            },
+
+            {
+                $project: {
+                    data: 1,
+                    totalCount: {
+                        $ifNull: [{ $arrayElemAt: ["$metadata.totalCount", 0] }, 0]
+                    },
+                    page: { $literal: page },
+                    limit: { $literal: limit }
+                }
+            }
+        ]);
+
+        const { data: allNurseData = [], totalCount = 0 } = result[0] || {};
+
+
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                allNurseData,
+                totalCount === 0 ? "No nurse record found" : "successfully fetched all the nurses",
+                {
+                    totalCount,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(totalCount / limit),
+                    hasNextPage: page < Math.ceil(totalCount / limit),
+                    hasPrevPage: page > 1
+                }
+            )
+        );
 
     } catch (err) {
         return next(err);

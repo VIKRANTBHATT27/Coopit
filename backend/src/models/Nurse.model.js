@@ -10,7 +10,7 @@ const nurseSchema = new Schema({
     pfp_url: {
         type: String,
         required: false,
-        default: "/default-pfp/default-nurse.png"
+        default: "/public/default-pfp/default-nurse.png"
     },
 
     pfp_publicId: {
@@ -44,7 +44,7 @@ const nurseSchema = new Schema({
             validator(value) {
                 return new Set(value.map(id => id.toString())).size === value.length;
             },
-            message: "Duplicate Ids in assignedPatients"
+            message: "Duplicate Ids in assigned Patients"
         },
     },
 

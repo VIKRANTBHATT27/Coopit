@@ -43,6 +43,7 @@ export const handleGetAllVisit = async (req, res, next) => {
                         }
                     }
                 ])
+                .lean()
         ]);
 
         return res.status(200).json(

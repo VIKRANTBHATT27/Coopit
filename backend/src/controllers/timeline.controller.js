@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import { Checkup, DicomStudy, LabReport, MedicalCase, Patient, Timeline } from "../models/index.js";
 import APIError from "../utils/ApiError.utils.js";
+import ApiResponse from "../utils/ApiResponse.utils.js";
 
 export const handleGetTimelines = async (req, res, next) => {
     try {
@@ -20,7 +22,6 @@ export const handleGetTimelines = async (req, res, next) => {
 export const handleGetPatientTimeline = async (req, res, next) => {
     try {
         const { roleRefId } = req.user;
-
         const { patientId, medicalCaseId } = req.parsedParams;
 
         const [patientRecord, medicalCaseRecord] = await Promise.all([
@@ -44,12 +45,12 @@ export const handleGetPatientTimeline = async (req, res, next) => {
             );
         }
 
-        const Timeline = await Timeline.findOne({
+        const timelineRecord = await Timeline.findOne({
             patientId,
             medicalCaseId
         });
 
-        if (!Timeline) {
+        if (!timelineRecord) {
             return next(
                 new APIError(404, "No timeline record found for this patient")
             );
@@ -57,7 +58,7 @@ export const handleGetPatientTimeline = async (req, res, next) => {
 
         return res.status(200).json({
             message: "timeline events for the patient",
-            data: Timeline
+            data: timelineRecord
         });
 
     } catch (err) {
@@ -67,59 +68,100 @@ export const handleGetPatientTimeline = async (req, res, next) => {
 
 
 export const handleCreatePatientTimeline = async (req, res, next) => {
+    const { roleRefId } = req.user;
+    const { patientId, medicalCaseId } = req.parsedParams;
+
+    const session = await mongoose.startSession();
+
     try {
-        const { roleRefId } = req.user;
-        const { patientId, medicalCaseId } = req.parsedParams;
+        const transactionResult = await session.withTransaction(async () => {
+            const [patient, medicalCase] = await Promise.all([
+                Patient.exists({ _id: patientId }).session(session),
+                MedicalCase.findOne({
+                    _id: medicalCaseId,
+                    assistedBy: roleRefId,
+                    patientId,
+                }).select("timelineId")
+                    .session(session)
+            ]);
 
-        const [patient, medicalCase] = await Promise.all([
-            Patient.exists({ _id: patientId }),
-            MedicalCase.exists({
-                _id: medicalCaseId,
-                assistedBy: roleRefId,
-                patientId,
-            })
-        ]);
-
-        if (!patient) {
-            return next(
-                new APIError(404, "Patient record not found")
-            );
-        }
-
-        if (!medicalCase) {
-            return next(
-                new APIError(404, "Medical Case not found")
-            );
-        }
-
-        const timeline = await Timeline.create({
-            ...req.parsedBody,
-            startedAt: Date.now(),
-            eventData: {
-                ...req.parsedBody.eventData,
-                performedByRole: "NURSE",
-                performedBy: roleRefId,
-                performedByReference: "Nurse",
-                eventReferenceId: medicalCaseId,
-                eventReferenceType,
+            if (!patient) {
+                throw new APIError(404, "Patient record not found");
             }
+
+            if (!medicalCase) {
+                throw new APIError(404, "Medical Case not found");
+            }
+
+            if (medicalCase.timelineId) {
+                throw new APIError(400, "Patient Timeline already exists");
+            }
+
+            const [timelineRecord] = await Timeline.create([
+                {
+                    patientId,
+                    medicalCaseId,
+                    medicalConditionName,
+                    currentStatus,
+                    startedAt: Date.now(),
+                    eventData: {
+                        eventType,
+                        performedByRole: "NURSE",
+                        performedBy: roleRefId,
+                        performedByReference: "Nurse",
+                        eventReferenceId: medicalCaseId,
+                        eventReferenceModel: "MedicalCase",
+                    }
+                }
+            ], { session });
+
+            await timelineRecord.populate({
+                path: "patientId",
+                select: "-pfp_publicId",
+                populate: {
+                    path: "userId",
+                    select: "firstName middleName lastName"
+                }
+            });
+
+            medicalCase.timelineId = timelineRecord._id;
+            await medicalCase.save({ session, validateBeforeSave: false });
+
+            return { timelineRecord, medicalCase };
         });
 
-        return res.status(201).json({
-            message: "Successfully created a patient timeline with given medical case",
-            data: timeline
-        });
+        if (!transactionResult) {
+            throw new APIError(500, "Timeline creation could not be completed");
+        }
+
+        return res.status(201).json(
+            new ApiResponse(
+                201,
+                transactionResult,
+                "Successfully created a patient timeline with given medical case",
+            )
+        );
 
     } catch (err) {
         return next(err);
+    } finally {
+        await session.endSession();
     }
 };
 
 export const handleUpdatePatientTimeline = async (req, res, next) => {
-    try {
-        const { roleRefId } = req.user;
-        const { patientId, medicalCaseId } = req.parsedParams;
+    const { roleRefId } = req.user;
+    const { patientId, medicalCaseId } = req.parsedParams;
 
+    const {
+        eventReferenceId,
+        eventReferenceModel,
+        medicalConditionName,
+        currentStatus,
+        eventType,
+    } = req.parsedBody;
+
+    try {
         const [patient, medicalCase] = await Promise.all([
             Patient.exists({ _id: patientId }),
             MedicalCase.exists({
@@ -145,9 +187,9 @@ export const handleUpdatePatientTimeline = async (req, res, next) => {
             Checkup,
             DicomStudy,
             LabReport,
-        }[eventReferenceType];
+        }[eventReferenceModel];
 
-        const eventData = eventModel.exists({
+        const eventData = await eventModel.exists({
             _id: eventReferenceId,
             medicalCaseId,
             patientId
@@ -155,7 +197,7 @@ export const handleUpdatePatientTimeline = async (req, res, next) => {
 
         if (!eventData) {
             return next(
-                new APIError(404, `${eventReferenceType} record not found`)
+                new APIError(404, `${eventReferenceModel} record not found`)
             );
         }
 
@@ -165,23 +207,27 @@ export const handleUpdatePatientTimeline = async (req, res, next) => {
                 medicalCaseId,
             },
             {
-                ...req.parsedBody,
+                medicalConditionName,
+                currentStatus,
                 eventData: {
-                    ...req.parsedBody.eventData,
+                    eventType,
                     performedByRole: "NURSE",
                     performedBy: roleRefId,
                     performedByReference: "Nurse",
                     eventReferenceId,
-                    eventReferenceType,
+                    eventReferenceModel,
                 }
             },
             { returnDocument: "after", runValidators: true }
         );
 
-        return res.status(201).json({
-            message: "Successfully updated patient timeline with given medical case",
-            data: timeline
-        });
+        return res.status(201).json(
+            new ApiResponse(
+                201,
+                timeline,
+                "Successfully updated patient timeline with given medical case"
+            )
+        );
 
     } catch (err) {
         return next(err);

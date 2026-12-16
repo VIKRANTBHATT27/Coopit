@@ -27,11 +27,12 @@ export const errorHandler = async (err, req, res, next) => {
         await deleteFileFromS3(req.s3Key);
     }
 
-    if (err instanceof APIError) {
-        return res.status(err.statusCode).json({
-            success: err.success,
+    if (err instanceof APIError || err?.name === "ValidationError") {
+        return res.status(err.statusCode || 400).json({
+            success: err.success || false,
             message: err.message,
             errors: err.errors,
+            name: err.name
         });
     }
 

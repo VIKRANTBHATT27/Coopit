@@ -16,7 +16,7 @@ const receptionistSchema = new Schema({
     pfp_url: {
         type: String,
         required: false,
-        default: "/default-pfp/default-receptionist.png"
+        default: "/public/default-pfp/default-receptionist.png"
     },
 
     pfp_publicId: {

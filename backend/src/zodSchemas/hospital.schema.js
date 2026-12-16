@@ -10,7 +10,7 @@ export const phoneNumberSchema = z.array(
     );
 
 const mongooseObjectIdValidator = (fieldName) => z.string().trim()
-    .refine((val) => mongoose.Types.ObjectId.isValid(val), {
+    .refine((val) => mongoose.isValidObjectId(val), {
         message: `Invalid ObjectId for field ${fieldName}`
     });
 

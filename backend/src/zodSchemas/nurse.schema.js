@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 
 const mongooseObjectIdValidator = (fieldName) => z.string().trim()
-    .refine(val => mongoose.Types.ObjectId.isValid(val), {
+    .refine(val => mongoose.isValidObjectId(val), {
         message: `Invalid Object Id for ${fieldName}`
     });
 
@@ -62,9 +62,9 @@ export const nurseUpdationSchema = z.object({
 
 export const avatarUploadSchema = z.object({
     file: z.object({
-        originalName: z.string().trim()
+        originalname: z.string().trim()
             .min(1, "Original filename is required"),
-        mimeType: z.string().trim()
+        mimetype: z.string().trim()
             .refine(mime => AVATAR_FILE_TYPES.includes(mime), {
                 message: "invalid image file type"
             }),
@@ -75,31 +75,35 @@ export const avatarUploadSchema = z.object({
     })
 });
 
-export const getNursesQuerySchema = z.object({
-    query: z.object({
-        department: z.enum([
-            "ANESTHESIOLOGY",
-            "CARDIOLOGY",
-            "DERMATOLOGY",
-            "EMERGENCY_MEDICINE",
-            "ENDOCRINOLOGY",
-            "GASTROENTEROLOGY",
-            "GENERAL_MEDICINE",
-            "GENERAL_SURGERY",
-            "GYNECOLOGY_OBSTETRICS",
-            "NEUROLOGY",
-            "ONCOLOGY",
-            "ORTHOPEDICS",
-            "PEDIATRICS",
-            "PSYCHIATRY",
-            "PULMONOLOGY",
-            "RADIOLOGY",
-            "UROLOGY",
-            "FRONT_DESK",
-            "MANAGEMENT"
-        ], {
-            required_error: "Department query parameter is required",
-            invalid_type_error: "Invalid hospital department selected"
-        }),
-    })
-});
+// export const getNursesQuerySchema = z.object({
+//     query: z.object({
+//         department: z.enum([
+//             "ANESTHESIOLOGY",
+//             "CARDIOLOGY",
+//             "DERMATOLOGY",
+//             "EMERGENCY_MEDICINE",
+//             "ENDOCRINOLOGY",
+//             "GASTROENTEROLOGY",
+//             "GENERAL_MEDICINE",
+//             "GENERAL_SURGERY",
+//             "GYNECOLOGY_OBSTETRICS",
+//             "NEUROLOGY",
+//             "ONCOLOGY",
+//             "ORTHOPEDICS",
+//             "PEDIATRICS",
+//             "PSYCHIATRY",
+//             "PULMONOLOGY",
+//             "RADIOLOGY",
+//             "UROLOGY",
+//             "FRONT_DESK",
+//             "MANAGEMENT"
+//         ], {
+//             required_error: "Department query parameter is required",
+//             invalid_type_error: "Invalid hospital department selected"
+//         }),
+        
+//         page: z.coerce.number().int().positive().default(1),
+
+//         limit: z.coerce.number().int().positive().default(12),
+//     })
+// });

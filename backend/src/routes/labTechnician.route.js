@@ -2,6 +2,7 @@ import {
     handleGetLabTechnician,
     handleUploadAvatar,
     handleDeleteAvatar,
+    handleGetLabTechByDept,
 } from "../controllers/labTechnician.controller.js";
 
 import {
@@ -28,9 +29,17 @@ import { labTechAvatarUploadSchema } from "../zodSchemas/labTech.schema.js";
 import { validateCheckupId } from "../middlewares/dbCheck.middleware.js";
 
 import express from "express";
+import { getStaffByDept } from "../zodSchemas/staff.schema.js";
 const router = express.Router();
 
 router.use(authenticate);
+
+router.get("/",
+    authorize(["STAFF"], ["DOCTOR", "NURSE", "ADMIN"]),
+    parseIncomingReq(getStaffByDept),
+    handleGetLabTechByDept
+)
+
 router.use(authorize(["STAFF"], ["LAB_TECH"]));
 
 router.get("/",

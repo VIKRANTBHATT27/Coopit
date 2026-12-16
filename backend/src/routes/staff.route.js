@@ -15,12 +15,14 @@ import { dicomStudyIdSchema } from "../zodSchemas/dicom.schema.js";
 const router = express.Router();
 
 router.use(authenticate);
-router.use(authorize(["STAFF"]));
 
-router.get("/staff/:employeeId",
+router.get("/:employeeId",
+    authorize(["STAFF"], ["HOSPITAL_ADMIN", "RECEPTIONIST"]),
     parseIncomingReq(checkEmployeeId),
     handleGetStaffMember
 );
+
+router.use(authorize(["STAFF"], ["NURSE", "DOCTOR", "LAB_TECH"]));
 
 router.get("/checkups/:checkupId/report",
     parseIncomingReq(checkupIdSchema),
@@ -35,13 +37,11 @@ router.get("/checkups/:checkupId/dicom",
 );
 
 router.get('/report/:labReportId',
-    authorize(["STAFF"], ["NURSE", "DOCTOR", "LAB_TECH"]),
     parseIncomingReq(labReportIdSchema),
     handleGetReport
 );
 
 router.get('/dicom-study/:dicomStudyId',
-    authorize(["STAFF"], ["NURSE", "DOCTOR", "LAB_TECH"]),
     parseIncomingReq(dicomStudyIdSchema),
     handlePreviewDicomStudy
 );

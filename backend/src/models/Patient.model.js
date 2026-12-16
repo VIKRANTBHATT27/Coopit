@@ -10,7 +10,7 @@ const patientSchema = new Schema({
     pfp_url: {
         type: String,
         required: false,
-        default: "/default-pfp/default-patient.png"
+        default: "/public/default-pfp/default-patient.png"
     },
 
     pfp_publicId: {

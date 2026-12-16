@@ -32,14 +32,16 @@ const timelineSchema = new Schema({
     eventData: {
         type: [
             {
+                _id: false,
+
                 eventType: {
                     type: String,
                     enum: [
                         'CHECKUP_CREATED',
                         'DICOM_UPLOADED',
                         'REPORT_UPLOADED',
+                        'TIMELINE_CREATED',
                         'MEDICATION_CHANGED',
-                        'MEDICAL_CASE_CREATED',
                         'MEDICAL_CASE_UPDATED',
                         'FOLLOW_UP_COMPLETED',
                         'PRESCRIPTION_ADDED',
@@ -76,15 +78,16 @@ const timelineSchema = new Schema({
                 eventReferenceId: {
                     type: Schema.Types.ObjectId,
                     required: true,
-                    refPath: "eventReferenceType"
+                    refPath: "eventReferenceModel"
                 },
 
                 eventReferenceModel: {
                     type: String,
                     enum: [
-                        "CheckUp",
-                        "DicomFile",
+                        "Checkup",
+                        "DicomStudy",
                         "LabReport",
+                        "MedicalCase"
                     ],
                     required: true
                 },

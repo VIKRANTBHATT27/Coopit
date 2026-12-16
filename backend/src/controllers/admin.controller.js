@@ -20,6 +20,7 @@ export const handleGetAllStaffMembers = async (req, res, next) => {
                 .populate({
                     path: "userId"
                 })
+                .lean()
         ]);
 
         if (staffList.length === 0) {
@@ -55,9 +56,9 @@ export const handleStaffLookUp = async (req, res, next) => {
             _id: staffId,
             hospitalId,
             status: "ACTIVE"
-        }).populate({
-            path: "userId"
-        });
+        })
+            .populate({ path: "userId" })
+            .lean();
 
         if (!staffMember) {
             return next(
@@ -76,10 +77,10 @@ export const handleStaffLookUp = async (req, res, next) => {
 };
 
 export const handleRegisterStaffMember = async (req, res, next) => {
+    const { userId } = req.parsedParams;
+    const { hospitalId } = req.user;
+    
     try {
-        const { userId } = req.parsedParams;
-        const { hospitalId } = req.user;
-
         const [userExsists, staffExists] = await Promise.all([
             User.exists({ _id: userId }),
             Staff.exists({ userId, hospitalId })

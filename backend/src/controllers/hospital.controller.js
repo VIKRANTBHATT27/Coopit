@@ -4,7 +4,7 @@ import APIError from "../utils/ApiError.utils.js";
 
 export const handleGetAllHospitals = async (req, res, next) => {
     try {
-        const allHospitals = await Hospital.find({});
+        const allHospitals = await Hospital.find({}).lean();
 
         if (!allHospitals) {
             return res.status(404).json({
@@ -103,7 +103,8 @@ export const handleGetHospitalDetails = async (req, res, next) => {
                     path: "userId",
                     select: "-passwordHash -phoneNumberHash -phoneNumberEnc -phoneIV -phoneAuthTag"
                 }
-            });
+            })
+            .lean();
 
         if (!hospital) {
             return next(

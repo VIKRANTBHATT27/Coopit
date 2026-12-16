@@ -1,6 +1,8 @@
 import { Doctor, Staff } from "../models/index.js";
 import APIError from "../utils/ApiError.utils.js";
 import deleteUserAvatar from "../infrastructure/cloudinary.js";
+import ApiResponse from "../utils/ApiResponse.utils.js";
+import mongoose from "mongoose";
 
 export const handleCreateDoctor = async (req, res, next) => {
     try {
@@ -19,7 +21,7 @@ export const handleCreateDoctor = async (req, res, next) => {
                 new APIError(404, "Staff Record not found")
             );
         }
-        
+
         if (doctorExists) {
             return next(
                 new APIError(409, "Doctor already exists")
@@ -73,7 +75,8 @@ export const handleGetDoctorDetails = async (req, res, next) => {
                     path: "userId",
                     select: "-passwordHash -phoneNumberHash -phoneNumberEnc -phoneIV -phoneAuthTag"
                 }
-            });
+            })
+            .lean();
 
         if (!doctorDetails) {
             return next(
@@ -121,8 +124,8 @@ export const handleUploadAvatar = async (req, res, next) => {
     try {
         const { staffId } = req.user;
 
-        const pfp_url = req.pfpImageURL;
-        const pfp_publicId = req.pfpImagePublicId;
+        const pfp_url = req.pfpAvatarURL;
+        const pfp_publicId = req.pfpAvatarPublicId;
 
         const doctor = await Doctor.findOneAndUpdate(
             { staffId },
@@ -173,7 +176,7 @@ export const handleDeleteAvatar = async (req, res, next) => {
         }
 
         doctor.pfp_publicId = null;
-        doctor.pfp_url = "/default-pfp/default-doctor.png";
+        doctor.pfp_url = "/public/default-pfp/default-doctor.png";
 
         await doctor.save();
 
@@ -226,35 +229,112 @@ export const handleGetAllCheckups = async (req, res) => {
 };
 
 export const handleGetDoctorsByDept = async (req, res, next) => {
+    const { department, page, limit } = req.parsedQuery;
+    const { hospitalId } = req.user;
+
+    const skip = (page - 1) * limit;
+
     try {
-        const { hospitalId } = req.user;
-        const { department } = req.parsedQuery;
+        const result = await Doctor.aggregate([
+            {
+                $lookup: {
+                    from: "staffs",
+                    localField: "staffId",
+                    foreignField: "_id",
+                    as: "staffDetails"
+                }
+            },
 
-        const allDoctors = await Staff.find({
-            hospitalId,
-            department,
-            role: "DOCTOR",
-            status: "ACTIVE",
-        });
+            {
+                $unwind: "$staffDetails"
+            },
 
-        if (!allDoctors) {
-            return next(
-                new APIError(404, "No doctor records found")
-            );
-        }
+            {
+                $lookup: {
+                    from: "users",
+                    localField: "staffDetails.userId",
+                    foreignField: "_id",
+                    pipeline: [
+                        {
+                            $project: {
+                                firstName: 1,
+                                middleName: 1,
+                                lastName: 1
+                            }
+                        }
+                    ],
+                    as: "userDetails"
+                }
+            },
 
-        const allDoctorDetails = [];
+            {
+                $unwind: "$userDetails"
+            },
 
-        for (const doctor of allDoctors) {
-            const userDetails = await User.findById(doctor.userId).select("fullName emailId gender dateOfBirth");
+            {
+                $match: {
+                    "staffDetails.hospitalId": new mongoose.Types.ObjectId(hospitalId),
+                    "staffDetails.department": department,
+                    "staffDetails.role": "DOCTOR",
+                    "staffDetails.status": "ACTIVE"
+                }
+            },
 
-            allDoctorDetails.push(userDetails);
-        }
+            {
+                $sort:
+                {
+                    createdAt: -1,
+                    _id: 1
+                }
+            },
 
-        return res.status(200).json({
-            message: "details of all the doctors",
-            data: allDoctorDetails
-        });
+            {
+                $facet: {
+                    metadata: [{ $count: "totalCount" }],
+                    data: [
+                        { $skip: skip },
+                        { $limit: limit },
+                        {
+                            $project: {
+                                licenseNumber: 0,
+                                assignedMedicalCases: 0,
+                                pfp_publicId: 0
+                            }
+                        }
+                    ]
+                }
+            },
+
+            {
+                $project: {
+                    data: 1,
+                    totalCount: {
+                        $ifNull: [{ $arrayElemAt: ["$metadata.totalCount", 0] }, 0]
+                    },
+                    page: { $literal: page },
+                    limit: { $literal: limit }
+                }
+            }
+        ]);
+
+        const { data: allDoctorData = [], totalCount = 0 } = result[0] || {};
+
+
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                allDoctorData,
+                totalCount === 0 ? "No doctor record found" : "successfully fetched all the doctors",
+                {
+                    totalCount,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(totalCount / limit),
+                    hasNextPage: page < Math.ceil(totalCount / limit),
+                    hasPrevPage: page > 1
+                }
+            )
+        );
     } catch (err) {
         return next(err);
     }

@@ -2,6 +2,7 @@ import {
     handleUploadAvatar,
     handleDeleteAvatar,
     handleGetDoctorDetails,
+    handleGetDoctorsByDept,
 } from "../controllers/doctor.controller.js";
 
 import {
@@ -21,12 +22,19 @@ import { authorize } from "../middlewares/authorize.middleware.js";
 
 import { medicalCaseIdSchema } from "../zodSchemas/medicalCase.schema.js";
 import { avatarUploadSchema } from "../zodSchemas/doctor.schema.js";
-import { staffIdSchema } from "../zodSchemas/staff.schema.js";
+import { getStaffByDept, staffIdSchema } from "../zodSchemas/staff.schema.js";
 
 import express from "express";
 const router = express.Router();
 
 router.use(authenticate);
+
+router.get("/",
+    authorize(["STAFF"], ["DOCTOR", "NURSE", "ADMIN"]),
+    parseIncomingReq(getStaffByDept),
+    handleGetDoctorsByDept
+);
+
 router.use(authorize(["STAFF", "DOCTOR"]));
 
 router.get("/:staffId",

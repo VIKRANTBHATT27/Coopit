@@ -10,7 +10,7 @@ const labTechSchema = new Schema({
     pfp_url: {
         type: String,
         required: false,
-        default: "/default-pfp/default-lab-technician.png"
+        default: "/public/default-pfp/default-lab-technician.png"
     },
 
     pfp_publicId: {

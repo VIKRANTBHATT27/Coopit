@@ -2,7 +2,7 @@ import { z } from "zod";
 import mongoose from "mongoose";
 
 const mongooseObjectIdValidator = (fieldName) => z.string().trim()
-    .refine((val) => mongoose.Types.ObjectId.isValid(val), {
+    .refine((val) => mongoose.isValidObjectId(val), {
         message: `Invalid ObjectId for field ${fieldName}`
     });
 
@@ -32,7 +32,10 @@ const staffSchema = z.object({
         "UROLOGY",
         "FRONT_DESK",
         "MANAGEMENT"
-    ]),
+    ], {
+        required_error: "Department query parameter is required",
+        invalid_type_error: "Invalid hospital department selected"
+    }),
 
     role: z.enum([
         "NURSE",
@@ -106,5 +109,11 @@ export const checkEmployeeId = z.object({
 });
 
 export const getStaffByDept = z.object({
-    query: staffSchema.pick({ department: true })
+    query: z.object({
+        department: staffSchema.shape.department,
+
+        page: z.coerce.number().int().positive().default(1),
+
+        limit: z.coerce.number().int().positive().default(6),
+    })
 });

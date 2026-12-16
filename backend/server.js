@@ -28,11 +28,18 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use("/public", express.static(path.resolve("./public")));
 app.use(cookieParser());
 
-app.use('/api', script);
 
+//for other static content
+app.use("/public",
+    express.static(path.resolve("./public"), {
+        immutable: true,
+        maxAge: "30d"
+    })
+);
+
+app.use('/api', script);
 
 app.listen(port, () => {
     console.log(`Server running at http://localhost:${port}`);

@@ -2,7 +2,7 @@ import { z } from "zod";
 import mongoose from "mongoose";
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine(val => mongoose.Types.ObjectId.isValid(val), {
+    .refine(val => mongoose.isValidObjectId(val), {
         message: `Invalid mongoose ObjectId for field ${fieldName}`
     });
 
@@ -45,7 +45,7 @@ export const createCheckupSchema = z.object({
                     required_error: "Dose number is required",
                 }).int().positive("Dose number must be a positive integer"),
 
-                administeredAt: z.string().date()
+                administeredAt: z.iso.date()
                     .transform((val) => new Date(val)),
             })
         ).default([]),
@@ -72,7 +72,7 @@ export const createCheckupSchema = z.object({
             })
         ),
 
-        clinicalNotes: z.string(),
+        clinicalNotes: z.string().optional().default(null),
 
         labInstructions: z.array(
             z.object({
@@ -95,21 +95,23 @@ export const createCheckupSchema = z.object({
                     "CANCELLED"
                 ]).default("REQUESTED"),
 
-                requestedAt: z.string().date()
+                requestedAt: z.iso.date()
                     .transform((val) => new Date(val))
 
             })
         ).default([]),
 
-        nextFollowUp: z.string().date()
+        nextFollowUp: z.iso.date()
             .transform((val) => new Date(val)).optional(),
     }),
 
-    params: mongooseObjectIdValidator("Medical Case")
+    params: z.object({
+        medicalCaseId: mongooseObjectIdValidator("Medical Case")
+    })
 });
 
 export const updateCheckupSchema = z.object({
-    body: z.object(createCheckupSchema.shape.body.shape).partial(),
+    body: createCheckupSchema.shape.body.partial(),
 
     params: z.object({
         checkupId: mongooseObjectIdValidator("Checkup")

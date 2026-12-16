@@ -1,6 +1,7 @@
 import { Nurse, Patient } from "../models/index.js";
 import deleteUserAvatar from "../infrastructure/cloudinary.js";
 import APIError from "../utils/ApiError.utils.js";
+import ApiResponse from "../utils/ApiResponse.utils.js";
 
 export const handleCreatePatient = async (req, res, next) => {
     try {
@@ -29,35 +30,31 @@ export const handleCreatePatient = async (req, res, next) => {
 };
 
 export const handleGetPatients = async (req, res, next) => {
+    const { staffId } = req.user;
+
     try {
-        const { staffId } = req.user;
-
-        const nurse = await Nurse.findOne({ staffId });
-
-        const allPatientData = [];
-
-        for (const patientId of nurse.assignedPatients) {
-            const patientDetails = await Patient.findById(patientId)
+        const allPatientData = await Promise.all([
+            Nurse.countDocuments({ staffId }),
+            Nurse.findOne({ staffId })
+                .select("assignedPatients")
                 .populate({
-                    path: "userId",
-                    select: "fullName dateOfBirth gender"
-                });
+                    path: "assignedPatients",
+                    select: "pfp_url bloodType allergies chronicConditions",
+                    populate: {
+                        path: "userId",
+                        select: "firstName middleName lastName gender dateOfBirth"
+                    }
+                })
+                .lean()
+        ]);
 
-            allPatientData.push(patientDetails);
-        }
-
-        if (allPatientData.length === 0) {
-            return res.status(200).json({
-                success: true,
-                message: "No patients are assigned",
-                data: []
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            data: allPatientData
-        });
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                allPatientData,
+                allPatientData.length === 0 ? "No patients are assigned" : "successfully fetched all patient data"
+            )
+        );
 
     } catch (err) {
         return next(err);
@@ -66,9 +63,9 @@ export const handleGetPatients = async (req, res, next) => {
 
 export const handlePatientLookup = async (req, res, next) => {
     try {
-        const { userId } = req.parsedParams;
+        const { patientId } = req.parsedParams;
 
-        const patient = await Patient.findOne({ userId })
+        const patient = await Patient.findById(patientId)
             .populate({ path: "userId" })
             .lean();
 
@@ -92,8 +89,8 @@ export const handleUpdatePatient = async (req, res, next) => {
     try {
         const { patientId } = req.parsedParams;
 
-        const patient = await Patient.findOneAndUpdate(
-            { patientId },
+        const patient = await Patient.findByIdAndUpdate(
+            patientId,
             { $set: { ...req.parsedBody } },
             { returnDocument: "after", runValidators: true }
         );
@@ -123,8 +120,8 @@ export const handleUploadPatientAvatar = async (req, res, next) => {
             { userId },
             {
                 $set: {
-                    pfp_url: req.pfpImageURL,
-                    pfp_publicId: req.pfpImagePublicId
+                    pfp_url: req.pfpAvatarURL,
+                    pfp_publicId: req.pfpAvatarPublicId
                 }
             },
             { returnDocument: "after" }

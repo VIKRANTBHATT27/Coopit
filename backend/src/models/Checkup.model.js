@@ -133,7 +133,8 @@ const checkupSchema = new Schema({
 
     clinicalNotes: {
         type: String,
-        required: true,
+        required: false,
+        default: null,
     },
 
     labInstructions: {

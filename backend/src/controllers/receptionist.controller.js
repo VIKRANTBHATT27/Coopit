@@ -30,7 +30,8 @@ export const handleGetReceptionistDetails = async (req, res, next) => {
                     path: "userId",
                     select: "-passwordHash -phoneNumberHash -phoneNumberEnc -phoneIV -phoneAuthTag"
                 }
-            });
+            })
+            .lean();
 
         if (!receptionistDetails) {
             return next(
@@ -187,7 +188,7 @@ export const handleDeleteAvatar = async (req, res, next) => {
         }
 
         receptionist.pfp_publicId = null;
-        receptionist.pfp_url = "/default-pfp/default-receptionist.png";
+        receptionist.pfp_url = "/public/default-pfp/default-receptionist.png";
         await receptionist.save();
 
         return res.status(200).json({

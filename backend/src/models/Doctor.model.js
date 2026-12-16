@@ -4,19 +4,20 @@ const doctorSchema = new Schema({
     staffId: {
         type: Schema.Types.ObjectId,
         ref: "Staff",
-        unqiue: true,
+        unique: true,
         required: true
     },
 
     pfp_url: {
         type: String,
         required: true,
-        default: "/default-pfp/default-doctor.png"
+        default: "/public/default-pfp/default-doctor.png"
     },
 
     pfp_publicId: {
         type: String,
         required: false,
+        select: false
     },
 
     specialization: {
@@ -59,7 +60,8 @@ const doctorSchema = new Schema({
     licenseNumber: {
         type: String,
         required: true,
-        unique: true
+        unique: true,
+        select: false
     },
 
     availability: {
@@ -89,14 +91,16 @@ const doctorSchema = new Schema({
     },
 
     assignedMedicalCases: {
-        type: [{
-            type: Schema.Types.ObjectId,
-            ref: "MedicalCase",
-            required: true,
-            unique: true
-        }],
-        default: []
-    },
+        type: [Schema.Types.ObjectId],
+        ref: "MedicalCase",
+        default: [],
+        validate: {
+            validator(value) {
+                return new Set(value.map(id => id.toString())).size === value.length;
+            },
+            message: "Duplicate Ids in assigned Medical Cases"
+        }
+    }
     
 }, { timestamps: true });
 

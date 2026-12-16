@@ -3,6 +3,8 @@ import APIError from "../utils/ApiError.utils.js";
 import deleteUserAvatar from "../infrastructure/cloudinary.js";
 
 import 'dotenv/config';
+import ApiResponse from "../utils/ApiResponse.utils.js";
+import mongoose from "mongoose";
 
 export const handleGetLabTechnician = async (req, res, next) => {
     try {
@@ -44,7 +46,8 @@ export const handleGetLabTechDetails = async (req, res, next) => {
                 populate: {
                     path: "userId"
                 }
-            });
+            })
+            .lean();
 
         if (!labTechDetails) {
             return next(
@@ -192,7 +195,7 @@ export const handleDeleteAvatar = async (req, res, next) => {
         }
 
         labTech.pfp_publicId = undefined;
-        labTech.pfp_url = "/default-pfp/default-lab-technician.png";
+        labTech.pfp_url = "/public/default-pfp/default-lab-technician.png";
 
         await labTech.save();
 
@@ -207,36 +210,108 @@ export const handleDeleteAvatar = async (req, res, next) => {
 };
 
 export const handleGetLabTechByDept = async (req, res, next) => {
+    const { department, page, limit } = req.parsedQuery;
+    const { hospitalId } = req.user;
+
+    const skip = (page - 1) * limit;
+
     try {
-        const { hospitalId } = req.user;
-        const { department } = req.parsedQuery;
+        const result = await LabTechnician.aggregate([
+            {
+                $lookup: {
+                    from: "staffs",
+                    localField: "staffId",
+                    foreignField: "_id",
+                    as: "staffDetails"
+                }
+            },
 
-        const allLabTechnicians = await Staff.find({
-            hospitalId,
-            department,
-            role: "LAB_TECHNICIAN",
-            status: "ACTIVE",
-        });
+            {
+                $unwind: "$staffDetails"
+            },
 
-        if (!allLabTechnicians) {
-            return next(
-                new APIError(404, "No lab technicians records found")
-            );
-        }
+            {
+                $lookup: {
+                    from: "users",
+                    localField: "staffDetails.userId",
+                    foreignField: "_id",
+                    pipeline: [
+                        {
+                            $project: {
+                                firstName: 1,
+                                middleName: 1,
+                                lastName: 1
+                            }
+                        }
+                    ],
+                    as: "userDetails"
+                }
+            },
 
-        const allLabTechniciansDetails = [];
+            {
+                $unwind: "$userDetails"
+            },
 
-        for (const labTech of allLabTechnicians) {
-            const userDetails = await User.findById(labTech.userId)
-                .select("fullName emailId gender dateOfBirth");
+            {
+                $match: {
+                    "staffDetails.hospitalId": new mongoose.Types.ObjectId(hospitalId),
+                    "staffDetails.department": department,
+                    "staffDetails.role": "LAB_TECHNICIAN",
+                    "staffDetails.status": "ACTIVE"
+                }
+            },
 
-            allLabTechniciansDetails.push(userDetails);
-        }
+            {
+                $sort:
+                {
+                    createdAt: -1,
+                    _id: 1
+                }
+            },
 
-        return res.status(200).json({
-            message: "details of all the doctors",
-            data: allLabTechniciansDetails
-        });
+            {
+                $facet: {
+                    metadata: [{ $count: "totalCount" }],
+                    data: [
+                        { $skip: skip },
+                        { $limit: limit },
+                        {
+                            $project: { assignedCheckups: 0, pfp_publicId: 0 }
+                        }
+                    ],
+                }
+            },
+
+            {
+                $project: {
+                    data: 1,
+                    totalCount: {
+                        $ifNull: [{ $arrayElemAt: ["$metadata.totalCount", 0] }, 0]
+                    },
+                    page: { $literal: page },
+                    limit: { $literal: limit }
+                }
+            }
+        ]);
+
+        const { data: allLabTechs = [], totalCount = 0 } = result[0] || {};
+
+
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                allLabTechs,
+                totalCount === 0 ? "No lab-technician record found" : "successfully fetched all the  lab-technicians",
+                {
+                    totalCount,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(totalCount / limit),
+                    hasNextPage: page < Math.ceil(totalCount / limit),
+                    hasPrevPage: page > 1
+                }
+            )
+        );
 
     } catch (err) {
         return next(err);

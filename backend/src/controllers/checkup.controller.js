@@ -1,5 +1,6 @@
 import { Checkup, LabTechnician, MedicalCase } from "../models/index.js";
 import APIError from "../utils/ApiError.utils.js";
+import ApiResponse from "../utils/ApiResponse.utils.js";
 
 export const handleGetCheckups = async (req, res, next) => {
     try {
@@ -15,17 +16,13 @@ export const handleGetCheckups = async (req, res, next) => {
 
         const checkupRecords = await Checkup.find({ medicalCaseId });
 
-        if (checkupRecords.length === 0) {
-            return res.status(204).json({
-                message: "No check up records exists",
-                data: [],
-            })
-        }
-
-        return res.status(200).json({
-            status: "ok",
-            data: checkupRecords
-        });
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                checkupRecords,
+                "check-ups records feteched successfully"
+            )
+        );
 
     } catch (err) {
         return next(err);
@@ -36,8 +33,7 @@ export const handleCreateCheckup = async (req, res, next) => {
     try {
         const { medicalCaseId } = req.parsedParams;
 
-        const medicalCase = await MedicalCase.findById(medicalCaseId)
-            .select("patientId diagonsedBy");
+        const medicalCase = await MedicalCase.findById(medicalCaseId).select("patientId diagnosedBy");
 
         if (!medicalCase) {
             return next(
@@ -91,7 +87,7 @@ export const handleUpdateCheckup = async (req, res, next) => {
             message: "Successfully updated checkup record",
             data: checkup
         });
-        
+
     } catch (err) {
         return next(err);
     }
@@ -104,6 +100,14 @@ export const handleAssignCheckup = async (req, res, next) => {
         const [checkupRecord, labTechRecord] = await Promise.all([
             Checkup.exists({ _id: checkupId }),
             LabTechnician.findOne({ _id: labTechId })
+                .select("-pfp_publicId")
+                .populate({
+                    path: "staffId",
+                    populate: {
+                        path: "userId",
+                        select: "firstName middleName lastName"
+                    }
+                })
         ]);
 
         if (!checkupRecord) {
@@ -118,14 +122,19 @@ export const handleAssignCheckup = async (req, res, next) => {
             );
         }
 
-        labTechRecord.assignedCheckups.push(checkupRecord);
+        labTechRecord.assignedCheckups.addToSet(checkupId);
+        await labTechRecord.save({ validateBeforeSave: false });
 
-        await labTechRecord.save();
-
-        return res.status(200).json({
-            message: "Successfully updated checkup record",
-            data: labTechRecord
-        });
+        const labTechResponse = labTechRecord.toObject();
+        delete labTechResponse.assignedCheckups;
+        
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                labTechResponse,
+                "Successfully updated checkup record"
+            )
+        );
 
     } catch (err) {
         return next(err);

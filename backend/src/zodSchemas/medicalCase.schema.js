@@ -2,11 +2,17 @@ import mongoose from "mongoose";
 import { z } from "zod";
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine(val => mongoose.Types.ObjectId.isValid(val), {
+    .refine(val => mongoose.isValidObjectId(val), {
         message: `Invalid Object Id for ${fieldName}`
     });
 
 export const getMedicalCaseSchema = z.object({
+    query: z.object({
+        page: z.coerce.number().int().positive().default(1),
+
+        limit: z.coerce.number().int().positive().default(12),
+    }),
+
     params: z.object({
         patientId: mongooseObjectIdValidator("Patient")
     })
@@ -15,6 +21,8 @@ export const getMedicalCaseSchema = z.object({
 export const createMedicalCaseSchema = z.object({
     body: z.object({
         doctorId: mongooseObjectIdValidator("Doctor").optional(),
+
+        medicalConditionName: z.string().min(3).optional(),
 
         severity: z.enum(['MILD', 'MODERATE', 'SEVERE']),
 
@@ -32,12 +40,19 @@ export const createMedicalCaseSchema = z.object({
     params: z.object({
         patientId: mongooseObjectIdValidator("Patient")
     })
+}).superRefine(({ body }, ctx) => {
+    if (body.doctorId !== undefined && body.medicalConditionName === undefined) {
+        ctx.addIssue({
+            path: ["body", "medicalConditionName"],
+            message: "Medical condition name is required when doctorId is provided",
+        });
+    }
 });
 
 export const medicalCaseUpdationSchema = z.object({
-    body: z.object(
-        z.object(createMedicalCaseSchema.shape.body.shape).omit({ doctorId: true })
-    ).partial(),
+    body: createMedicalCaseSchema.shape.body
+        .omit({ doctorStaffId: true })
+        .partial(),
 
     params: z.object({
         medicalCaseId: mongooseObjectIdValidator("Medical Case"),
@@ -51,15 +66,16 @@ export const changeNurseSchema = z.object({
     })
 });
 
-const medicalCaseDoctorSchema = z.object({
+export const medicalCaseDoctorSchema = z.object({
+    body: z.object({
+        medicalConditionName: z.string().min(3)
+    }),
+    
     params: z.object({
         medicalCaseId: mongooseObjectIdValidator("Medical Case"),
-        doctorId: mongooseObjectIdValidator("Doctor")
+        doctorId: mongooseObjectIdValidator("Doctor"),
     })
 });
-
-export const assignMedicalCase = medicalCaseDoctorSchema;
-export const changeDoctorSchema = medicalCaseDoctorSchema;
 
 export const medicalCaseIdSchema = z.object({
     params: z.object({

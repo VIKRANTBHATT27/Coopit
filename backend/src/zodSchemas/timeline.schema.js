@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine(val => mongoose.Types.ObjectId(val), {
+    .refine(val => mongoose.isValidObjectId(val), {
         message: `Invalid ${fieldName}'s mongoose-Id`
     });
 
@@ -11,8 +11,8 @@ const eventDataSchema = z.object({
         'CHECKUP_CREATED',
         'DICOM_UPLOADED',
         'REPORT_UPLOADED',
+        'TIMELINE_CREATED',
         'MEDICATION_CHANGED',
-        'MEDICAL_CASE_CREATED',
         'MEDICAL_CASE_UPDATED',
         'FOLLOW_UP_COMPLETED',
         'PRESCRIPTION_ADDED',
@@ -38,8 +38,6 @@ export const createPatientTimelineSchema = z.object({
             "CHRONIC",
             "DECEASED"
         ]).default("ACTIVE"),
-
-        eventData: z.array({ eventDataSchema }),
     }),
 
     params: z.object({
@@ -49,17 +47,27 @@ export const createPatientTimelineSchema = z.object({
 });
 
 export const updatePatientTimelineSchema = z.object({
-    body: z.object(createPatientTimelineSchema.shape.body).partial()
+    body: createPatientTimelineSchema.shape.body
         .extend({
-            eventReferenceType: z.enum([
+            eventReferenceModel: z.enum([
                 "Checkup",
                 "DicomStudy",
                 "LabReport",
             ]),
 
+            eventType: z.enum([
+                'CHECKUP_CREATED',
+                'DICOM_UPLOADED',
+                'REPORT_UPLOADED',
+                'MEDICATION_CHANGED',
+                'MEDICAL_CASE_UPDATED',
+                'FOLLOW_UP_COMPLETED',
+                'PRESCRIPTION_ADDED',
+            ]),
+
             eventReferenceId: z.string(),
         }).refine((data) => {
-            return mongooseObjectIdValidator(data.eventReferenceType);
+            return mongooseObjectIdValidator(data.eventReferenceModel);
         }, {
             message: "Invalid event reference ID",
             path: ["eventReferenceId"],

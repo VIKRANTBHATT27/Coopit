@@ -2,7 +2,7 @@ import { z } from "zod";
 import mongoose from "mongoose";
 
 const mongooseObjectIdValidator = (fieldName) => z.string()
-    .refine((val) => mongoose.Types.ObjectId.isValid(val), {
+    .refine((val) => mongoose.isValidObjectId(val), {
         message: `Invalid ObjectId for field ${fieldName}`
     });
 
