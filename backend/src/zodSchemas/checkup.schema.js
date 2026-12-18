@@ -52,7 +52,7 @@ export const createCheckupSchema = z.object({
 
         treatments: z.array(
             z.object({
-                tretmentType: z.enum([
+                treatmentType: z.enum([
                     "IV",
                     "TABLET",
                     "SURGERY",
@@ -64,9 +64,7 @@ export const createCheckupSchema = z.object({
 
                 dosage: z.string().optional(),
 
-                frequency: z.number({
-                    required_error: "Frequency number is required",
-                }).int().positive("Dose number must be a positive integer").optional(),
+                frequency: z.coerce.number().int().positive("Frequency must be a positive integer").optional(),
 
                 duration: z.string().optional()
             })

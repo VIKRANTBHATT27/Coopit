@@ -51,7 +51,7 @@ export const createMedicalCaseSchema = z.object({
 
 export const medicalCaseUpdationSchema = z.object({
     body: createMedicalCaseSchema.shape.body
-        .omit({ doctorStaffId: true })
+        .omit({ doctorId: true })
         .partial(),
 
     params: z.object({
@@ -70,7 +70,7 @@ export const medicalCaseDoctorSchema = z.object({
     body: z.object({
         medicalConditionName: z.string().min(3)
     }),
-    
+
     params: z.object({
         medicalCaseId: mongooseObjectIdValidator("Medical Case"),
         doctorId: mongooseObjectIdValidator("Doctor"),
@@ -80,5 +80,11 @@ export const medicalCaseDoctorSchema = z.object({
 export const medicalCaseIdSchema = z.object({
     params: z.object({
         medicalCaseId: mongooseObjectIdValidator("Medical Case")
+    }),
+
+    query: z.object({
+        page: z.coerce.number().int().positive().default(1),
+
+        limit: z.coerce.number().int().positive().default(5)
     })
 });

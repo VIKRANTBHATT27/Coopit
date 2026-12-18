@@ -300,7 +300,7 @@ export const handleUpdateMedicalCase = async (req, res, next) => {
                 },
                 {
                     path: "diagnosedBy",
-                    select: "-assignedMedicalCases -licenseNumber pfp_publicId",
+                    select: "-assignedMedicalCases -licenseNumber -pfp_publicId",
                     populate: {
                         path: "staffId",
                         select: "employeeId department role shift",
@@ -350,7 +350,7 @@ export const handleAssignDoctorMedicalCase = async (req, res, next) => {
     const { medicalCaseId, doctorId } = req.parsedParams;
 
     const session = await mongoose.startSession();
-    
+
     try {
         let medicalCase, doctorRecord;
 
@@ -443,7 +443,7 @@ export const handleAssignDoctorMedicalCase = async (req, res, next) => {
 export const handleChangeNurse = async (req, res, next) => {
     const { roleRefId } = req.user;
     const { nurseId, medicalCaseId } = req.parsedParams;
-    
+
     const session = await mongoose.startSession();
     let updatedMedicalCase;
 
@@ -485,7 +485,7 @@ export const handleChangeNurse = async (req, res, next) => {
                 {
                     path: "assistedBy",
                     select: "-assignedPatients -qualification -pfp_publicId",
-                   
+
                     populate: {
                         path: "staffId",
                         populate: {

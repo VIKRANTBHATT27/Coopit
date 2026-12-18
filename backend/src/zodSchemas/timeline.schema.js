@@ -56,12 +56,14 @@ export const updatePatientTimelineSchema = z.object({
             ]),
 
             eventType: z.enum([
-                'CHECKUP_CREATED',
-                'DICOM_UPLOADED',
-                'REPORT_UPLOADED',
-                'MEDICATION_CHANGED',
+                'TIMELINE_CREATED',
                 'MEDICAL_CASE_UPDATED',
+                'CHECKUP_CREATED',
+                'CHECKUP_UPDATED',
+                'LAB_REPORT_UPLOADED',
+                'DICOM_UPLOADED',
                 'FOLLOW_UP_COMPLETED',
+                'MEDICATION_CHANGED',
                 'PRESCRIPTION_ADDED',
             ]),
 

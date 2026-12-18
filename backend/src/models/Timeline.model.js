@@ -37,14 +37,15 @@ const timelineSchema = new Schema({
                 eventType: {
                     type: String,
                     enum: [
-                        'CHECKUP_CREATED',
-                        'DICOM_UPLOADED',
-                        'REPORT_UPLOADED',
                         'TIMELINE_CREATED',
-                        'MEDICATION_CHANGED',
                         'MEDICAL_CASE_UPDATED',
+                        'CHECKUP_CREATED',
+                        'CHECKUP_UPDATED',
+                        'LAB_REPORT_UPLOADED',
+                        'DICOM_UPLOADED',
                         'FOLLOW_UP_COMPLETED',
-                        'PRESCRIPTION_ADDED',
+                        'MEDICATION_CHANGED',
+                        'PRESCRIPTION_ADDED',       //future scope when only treatments's prop is updated
                     ],
                     required: true
                 },

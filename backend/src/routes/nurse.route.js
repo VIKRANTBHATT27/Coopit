@@ -151,7 +151,7 @@ router.route("/timeline/:patientId/medical-case/:medicalCaseId")
         parseIncomingReq(createPatientTimelineSchema),
         handleCreatePatientTimeline
     )
-    .patch(
+    .patch(     //looks irrelevant know coz every thing that uses it can be done via session and in atmoic operation
         parseIncomingReq(updatePatientTimelineSchema),
         handleUpdatePatientTimeline
     );

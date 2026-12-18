@@ -207,15 +207,19 @@ export const handleUpdatePatientTimeline = async (req, res, next) => {
                 medicalCaseId,
             },
             {
-                medicalConditionName,
-                currentStatus,
-                eventData: {
-                    eventType,
-                    performedByRole: "NURSE",
-                    performedBy: roleRefId,
-                    performedByReference: "Nurse",
-                    eventReferenceId,
-                    eventReferenceModel,
+                $set: {
+                    medicalConditionName,
+                    currentStatus,
+                },
+                $push: {
+                    eventData: {
+                        eventType,
+                        performedByRole: "NURSE",
+                        performedBy: roleRefId,
+                        performedByReference: "Nurse",
+                        eventReferenceId,
+                        eventReferenceModel,
+                    }
                 }
             },
             { returnDocument: "after", runValidators: true }
